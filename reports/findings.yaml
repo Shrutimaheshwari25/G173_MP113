@@ -36,18 +36,18 @@ tracking:
   champion_version: 2
 monitoring:
   psi:
-    highway_distance_km: null
-    nearby_pumps: null
-    price_rs: null
-    trucks_passing: null
-    temp_c: null
-    staff: null
-  most_drifted_feature: null
+    highway_distance_km: 0.0115
+    nearby_pumps: 3.9631
+    price_rs: 0.0407
+    trucks_passing: 0.0397
+    temp_c: 0.0271
+    staff: 0.037
+  most_drifted_feature: nearby_pumps
   mae_by_group:
-    Highway: null
-    City: null
-    Industrial: null
-  worst_served_group: null
-  mae_v1_on_check: null
-  mae_v2_on_check: null
-  decision: null
+    Highway: 1704.83
+    City: 1670.0
+    Industrial: 3796.34
+  worst_served_group: Industrial
+  mae_v1_on_check: 1924.56
+  mae_v2_on_check: 1618.63
+  decision: promoted
