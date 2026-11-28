@@ -147,11 +147,59 @@ G173_MP113/
 
 Additional files and folders will be added as the MLOps pipeline is developed.
 
-## 10. Project Status
+## 10. Stage 4: Monitoring, Retraining & Final Submission
 
-The project is being developed in four stages:
+In Stage 4, post-deployment monitoring is performed on `later.csv` (July - August 2026), model retraining is conducted on augmented data, and final predictions are generated for unseen holdout features (September 2026).
 
-- **Stage 1:** Repository setup, data versioning and data quality analysis.
-- **Stage 2:** Data cleaning, model training and MLflow experiment tracking.
-- **Stage 3:** API development, Docker, automated testing and Kubernetes configuration.
-- **Stage 4:** Model monitoring, drift detection, retraining and final predictions.
+### 10.1 Population Stability Index (PSI) Drift Analysis
+10-bin PSI was calculated between cleaned `train.csv` and `later.csv` across all numeric features:
+
+| Feature | PSI Score | Status |
+|---|---|---|
+| `highway_distance_km` | 0.0115 | Stable (< 0.1) |
+| **`nearby_pumps`** | **3.9631** | **Critical Drift (>= 0.25)** |
+| `price_rs` | 0.0407 | Stable (< 0.1) |
+| `trucks_passing` | 0.0397 | Stable (< 0.1) |
+| `temp_c` | 0.0271 | Stable (< 0.1) |
+| `staff` | 0.0370 | Stable (< 0.1) |
+
+- **Most Drifted Feature:** `nearby_pumps` (PSI = 3.9631) due to new fuel stations opening in the surrounding area.
+
+### 10.2 Subgroup Performance by Zone
+Model v1 was evaluated on `later.csv` separately across location zones:
+
+| Zone | Sample Count | MAE (Litres) | Segment Health |
+|---|---|---|---|
+| City | 135 | 1670.00 | Normal |
+| Highway | 92 | 1704.83 | Normal |
+| **Industrial** | 73 | **3796.34** | **Worst Served Group** |
+
+### 10.3 Model Retraining (v2) & Client Promotion Decision
+`later.csv` was sorted by date and split into:
+- **First 70% (210 rows):** Combined with cleaned `train.csv` (1000 rows) to form a 1210-record augmented dataset for Model v2.
+- **Last 30% (90 rows):** Unseen check partition used to compare Model v1 and Model v2.
+
+| Model Version | Architecture | MAE on Last 30% Check | Improvement | Status |
+|---|---|---|---|---|
+| **Model v1** | Ridge (`alpha=1.0`) on Train only | 1924.56 litres | Baseline | Retired |
+| **Model v2** | Ridge (`alpha=1.0`) on Train + 70% Later | **1618.63 litres** | **+15.90%** | **Promoted to @champion** |
+
+- **Promotion Rule:** Client mandated promotion only if improvement is >= 8.00%.
+- **Outcome:** **15.90% >= 8.00%** -> Decision: **`promoted`**.
+- Model v2 was registered in MLflow registry as `mp113_fuel_sales_model` Version 3 and assigned the `@champion` alias.
+
+### 10.4 Final Holdout Predictions
+Using the promoted `@champion` model, batch predictions were generated for all 250 rows in `data/raw/holdout_features.csv` and saved to `predictions/holdout_predictions.csv` with exactly `record_id,prediction`.
+
+---
+
+## 11. Final Submission Self-Check (Student Handbook Section 13)
+
+- [x] Repository is public.
+- [x] `README.md` contains Group ID (`G173`), Problem ID (`MP113`), and all enrolment numbers.
+- [x] `findings.yaml` has no `null` left in data_issues, tracking, and monitoring.
+- [x] `mlflow.db` is committed and alias `@champion` is set to the promoted model.
+- [x] GitHub Actions tab displays a Green Tick (`✔️ 1 / 1`).
+- [x] `predictions/holdout_predictions.csv` contains all 250 `record_id`s.
+- [x] Dockerfile, `.dockerignore`, `k8s/deployment.yaml` (4 replicas), and `k8s/service.yaml` (port 80->8000) are configured.
+- [x] Every member has genuine commits under their own name.
