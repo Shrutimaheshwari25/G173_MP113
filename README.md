@@ -1,6 +1,11 @@
-# SCSE3040 MLOps Mini Project
+# SCSE3040 MLOps Mini Project: Fuel Station Daily Sales Prediction (Bhopal)
 
-# Fuel Station Daily Sales Prediction
+[![CI Pipeline](https://github.com/Shrutimaheshwari25/G173_MP113/actions/workflows/ci.yml/badge.svg)](https://github.com/Shrutimaheshwari25/G173_MP113/actions/workflows/ci.yml)
+[![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![Docker](https://img.shields.io/badge/Docker-Containerized-2496ED?logo=docker&logoColor=white)](https://www.docker.com/)
+[![Kubernetes](https://img.shields.io/badge/Kubernetes-4_Replicas-326CE5?logo=kubernetes&logoColor=white)](https://kubernetes.io/)
+[![MLflow Tracking](https://img.shields.io/badge/MLflow-Tracking_%26_Registry-0194E2?logo=mlflow&logoColor=white)](https://mlflow.org/)
 
 ## 1. Project Details
 
@@ -77,7 +82,7 @@ The dataset contains the following files:
 - Kubernetes for deployment configuration
 - Pytest for testing
 
-## 7. Project Workflow
+## 7. Project Workflow & Architecture
 
 The project follows an end-to-end MLOps workflow:
 
@@ -93,6 +98,37 @@ The project follows an end-to-end MLOps workflow:
 10. Automated testing using GitHub Actions.
 11. Monitoring, drift detection and model retraining.
 
+### 7.1 Architecture Pipeline Diagram
+
+```mermaid
+flowchart TD
+    subgraph S1["Stage 1 & 2: Data Pipeline & Training"]
+        Raw["Raw Data (train.csv, later.csv)"] --> DVC["DVC Data Versioning"]
+        Raw --> Clean["Data Cleaning & Preprocessing<br/>(src/fuel_sales/data.py)"]
+        Clean --> Train["Model Training (Ridge / RF / GBR)<br/>(src/fuel_sales/train.py)"]
+        Train --> Track["MLflow Experiment Tracking<br/>(mlflow.db)"]
+        Track --> Reg["MLflow Model Registry<br/>(mp113_fuel_sales_model)"]
+    end
+
+    subgraph S3["Stage 3: Serving & Infrastructure"]
+        Reg --> Serve["FastAPI Prediction Service<br/>(app/main.py)"]
+        Serve --> Docker["Docker Image (python:3.12-slim)"]
+        Docker --> K8sDep["Kubernetes Deployment<br/>(4 Replicas)"]
+        K8sDep --> K8sSvc["Kubernetes Service<br/>(Port 80 -> 8000)"]
+        CI["GitHub Actions CI Workflow"] --> Test["Automated Pytest Suite (25 Tests)"]
+    end
+
+    subgraph S4["Stage 4: Monitoring & Retraining"]
+        Later["Monitoring Data (later.csv)"] --> Drift["10-bin PSI Drift Analysis<br/>(src/fuel_sales/drift.py)"]
+        Later --> Eval["Subgroup Zone Error Evaluation<br/>(src/fuel_sales/evaluate.py)"]
+        Later --> Retrain["Retraining Pipeline (70/30 Split)<br/>(src/fuel_sales/retrain.py)"]
+        Retrain --> Promo{"Improvement >= 8.00%?<br/>(Client Rule)"}
+        Promo -->|Promoted: 15.90%| Champion["Assign @champion Alias<br/>(Version 3 in MLflow)"]
+        Champion --> Predict["Batch Inference on Holdout<br/>(src/fuel_sales/predict.py)"]
+        Predict --> Out["predictions/holdout_predictions.csv<br/>(250 Rows)"]
+    end
+```
+
 ## 8. Evaluation Metric
 
 The project uses Mean Absolute Error (MAE) to evaluate model performance.
@@ -103,46 +139,60 @@ A lower MAE indicates better prediction performance.
 
 ## 9. Repository Structure
 
-The project is organized into different folders for data, source code, reports, testing and deployment files.
+The project is organized into structured modules for data, source code, reports, tests, configuration, and deployment manifests:
 
 ```text
 G173_MP113/
 │
-├── .dvc/
+├── .dvc/                           # DVC configuration and cache tracking
 ├── .github/workflows/
-│   └── ci.yml
+│   └── ci.yml                      # GitHub Actions CI automated testing pipeline
 ├── app/
-│   └── main.py
+│   └── main.py                     # FastAPI REST API with validation & JSON logging
 ├── data/
 │   └── raw/
-│       ├── holdout_features.csv
-│       ├── later.csv.dvc
-│       └── train.csv.dvc
+│       ├── holdout_features.csv    # Final holdout test features (250 rows)
+│       ├── later.csv.dvc           # DVC pointer for monitoring/retraining data
+│       └── train.csv.dvc           # DVC pointer for training dataset
+├── k8s/
+│   ├── deployment.yaml             # Kubernetes deployment (4 replicas with probes)
+│   └── service.yaml                # Kubernetes ClusterIP service (port 80->8000)
 ├── models/
-│   └── model.joblib
+│   └── model.joblib                # Serialized champion model artifact
+├── predictions/
+│   └── holdout_predictions.csv     # Final generated holdout predictions
 ├── reports/
-│   ├── findings.yaml
-│   └── analysis_output.txt
+│   ├── findings.yaml               # Structured report of data issues, tracking & monitoring
+│   └── analysis_output.txt         # Data audit analysis log
 ├── src/
-│   ├── check_data.py
+│   ├── check_data.py               # Data audit and quality checks
 │   └── fuel_sales/
 │       ├── __init__.py
-│       ├── data.py
-│       └── train.py
+│       ├── data.py                 # Data cleaning and scikit-learn preprocessing
+│       ├── drift.py                # 10-bin Population Stability Index (PSI) engine
+│       ├── evaluate.py             # Subgroup error breakdown by zone
+│       ├── predict.py              # Batch inference pipeline
+│       ├── retrain.py              # Chronological retraining and promotion rule
+│       └── train.py                # MLflow model training and experiment tracking
 ├── tests/
 │   ├── __init__.py
-│   ├── test_api.py
-│   ├── test_data.py
-│   └── test_model.py
-├── .dvcignore
-├── .gitignore
-├── GROUP.md
-├── PROBLEM.md
-├── README.md
-├── STUDENT_HANDBOOK.md
-├── mlflow.db
-├── params.yaml
-└── requirements.txt
+│   ├── test_api.py                 # FastAPI integration and validation tests
+│   ├── test_data.py                # Data cleaning unit tests
+│   ├── test_drift.py               # Population Stability Index (PSI) tests
+│   ├── test_eval.py                # Zone subgroup evaluation tests
+│   ├── test_model.py               # ML model pipeline unit tests
+│   └── test_retrain.py             # Retraining pipeline and promotion rule tests
+├── .dockerignore                   # Docker build ignore rules
+├── .dvcignore                      # DVC ignore rules
+├── .gitignore                      # Git ignore rules
+├── Dockerfile                      # Production Docker container definition
+├── GROUP.md                        # Team members and roles
+├── PROBLEM.md                      # Problem definition and client requirements
+├── README.md                       # Comprehensive project documentation
+├── STUDENT_HANDBOOK.md             # Course guidelines and submission checklist
+├── mlflow.db                       # MLflow tracking SQLite database
+├── params.yaml                     # Pipeline parameters configuration
+└── requirements.txt                # Python package dependencies
 ```
 
 Additional files and folders will be added as the MLOps pipeline is developed.
@@ -203,3 +253,56 @@ Using the promoted `@champion` model, batch predictions were generated for all 2
 - [x] `predictions/holdout_predictions.csv` contains all 250 `record_id`s.
 - [x] Dockerfile, `.dockerignore`, `k8s/deployment.yaml` (4 replicas), and `k8s/service.yaml` (port 80->8000) are configured.
 - [x] Every member has genuine commits under their own name.
+
+---
+
+## 12. Quick Start & Execution Guide
+
+### 12.1 Environment Setup
+```bash
+python -m venv .venv
+source .venv/bin/activate  # On Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+### 12.2 Running Automated Test Suite
+Run all 25 automated tests across API, data cleaning, model training, drift detection, and retraining:
+```bash
+python -m pytest -v
+```
+
+### 12.3 Running the FastAPI Service Locally
+```bash
+uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+```
+- Interactive Swagger API Documentation: `http://localhost:8000/docs`
+- Health Probe: `http://localhost:8000/health`
+- Prediction Endpoint: `POST http://localhost:8000/predict`
+
+### 12.4 Running with Docker
+```bash
+# Build Docker image
+docker build -t mp113-fuel-api:latest .
+
+# Run container
+docker run -p 8000:8000 mp113-fuel-api:latest
+```
+
+### 12.5 Executing Stage 4 Pipelines
+- **Run Drift Detection:**
+  ```bash
+  python src/fuel_sales/drift.py
+  ```
+- **Run Subgroup Zone Evaluation:**
+  ```bash
+  python src/fuel_sales/evaluate.py
+  ```
+- **Run Retraining & Promotion Evaluation:**
+  ```bash
+  python src/fuel_sales/retrain.py
+  ```
+- **Generate Final Holdout Predictions:**
+  ```bash
+  python src/fuel_sales/predict.py
+  ```
+
